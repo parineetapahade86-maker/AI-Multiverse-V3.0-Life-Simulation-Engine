@@ -1,0 +1,1218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>AI MULTIVERSE V3.0 — Life Simulation Engine</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --cyan: #00D1FF;
+    --magenta: #FF00E5;
+    --purple: #8B5CF6;
+    --bg: #020617;
+  }
+  * { -webkit-font-smoothing: antialiased; }
+  body {
+    font-family: 'Space Grotesk', sans-serif;
+    background: var(--bg);
+    color: white;
+    overflow: hidden;
+  }
+  .font-mono { font-family: 'JetBrains Mono', monospace; }
+  
+  .grid-bg {
+    background-image: 
+      linear-gradient(rgba(0,209,255,0.08) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,209,255,0.08) 1px, transparent 1px);
+    background-size: 50px 50px;
+    animation: grid-pan 25s linear infinite;
+  }
+  @keyframes grid-pan {
+    0% { background-position: 0 0; }
+    100% { background-position: 50px 50px; }
+  }
+  .glass {
+    backdrop-filter: blur(24px);
+    -webkit-backdrop-filter: blur(24px);
+    background: rgba(3, 7, 18, 0.75);
+    border: 1px solid rgba(255,255,255,0.08);
+  }
+  .glass-strong {
+    backdrop-filter: blur(32px);
+    background: rgba(2, 6, 23, 0.85);
+    border: 1px solid rgba(255,255,255,0.1);
+  }
+  .neon-input:focus {
+    box-shadow: 0 0 0 1px var(--cyan), 0 0 20px rgba(0,209,255,0.4), inset 0 0 10px rgba(0,209,255,0.1);
+  }
+  .chip {
+    transition: all 0.3s cubic-bezier(0.4,0,0.2,1);
+    background: rgba(255,255,255,0.03);
+    border: 1px solid rgba(255,255,255,0.1);
+  }
+  .chip:hover { background: rgba(255,255,255,0.06); border-color: rgba(255,255,255,0.2); }
+  .chip.active {
+    background: rgba(0,209,255,0.1);
+    border-color: var(--cyan);
+    box-shadow: 0 0 0 1px var(--cyan), 0 0 20px rgba(0,209,255,0.35), inset 0 0 15px rgba(0,209,255,0.08);
+    color: #7dd3fc;
+  }
+  .node-card {
+    backdrop-filter: blur(16px);
+    background: rgba(5, 11, 24, 0.9);
+    border: 1px solid;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.6), 0 0 20px currentColor;
+    transition: transform 0.3s ease;
+  }
+  .node-card:hover { transform: translate(-50%, -50%) translateY(var(--ty)) scale(1.06) !important; z-index: 50 !important; }
+  .path-a { color: var(--magenta); border-color: rgba(255,0,229,0.5); }
+  .path-b { color: var(--cyan); border-color: rgba(0,209,255,0.5); }
+  .path-c { color: var(--purple); border-color: rgba(139,92,246,0.5); }
+  
+  .tab-active { color: white; background: rgba(255,255,255,0.08); }
+  .sim-path { transition: opacity 0.4s ease; }
+  .sim-path.dim { opacity: 0.15; }
+  
+  @keyframes draw { to { stroke-dashoffset: 0; } }
+  @keyframes pulse-dot { 0%,100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.7; transform: scale(1.2); } }
+  
+  /* Premium Holographic Upgrades */
+  .node-pop { opacity:0; animation: nodePop 0.6s cubic-bezier(.2,.8,.2,1) forwards; }
+  @keyframes nodePop { 0%{ opacity:0; transform: translate(-50%,-50%) translateY(var(--ty)) scale(0.88);} 100%{ opacity:1; transform: translate(-50%,-50%) translateY(var(--ty)) scale(1);} }
+  .holo-grid { position:absolute; inset:0; background-image: linear-gradient(rgba(0,209,255,0.09) 1px, transparent 1px), linear-gradient(90deg, rgba(0,209,255,0.09) 1px, transparent 1px); background-size:64px 64px; animation:grid-move 30s linear infinite; }
+  @keyframes grid-move { 0%{ background-position:0 0 } 100%{ background-position:64px 64px } }
+  .circuit-faint { position:absolute; inset:0; opacity:0.07; background-image: radial-gradient(circle at 1px 1px, rgba(139,92,246,0.6) 1px, transparent 0), linear-gradient(rgba(0,209,255,0.03) 1px, transparent 1px), linear-gradient(90deg, rgba(0,209,255,0.03) 1px, transparent 1px); background-size:28px 28px, 140px 140px, 140px 140px; }
+  
+  /* Mobile optimizations */
+  @media (max-width: 1023px) {
+    .node-card { transform: translate(-50%, -50%) translateY(var(--ty)) scale(0.85); }
+    .node-card:hover { transform: translate(-50%, -50%) translateY(var(--ty)) scale(0.9) !important; }
+  }
+</style>
+</head>
+<body class="h-screen w-screen">
+
+<!-- LOGIN SCREEN -->
+<div id="loginScreen" class="fixed inset-0 z-[100] flex items-center justify-center bg-[#020617] transition-opacity duration-700">
+  <div class="absolute inset-0">
+    <div class="absolute inset-0 bg-[radial-gradient(ellipse_at_center,_rgba(0,209,255,0.15),transparent_60%)]"></div>
+    <div class="absolute inset-0 bg-[radial-gradient(ellipse_at_bottom_right,_rgba(255,0,229,0.12),transparent_50%)]"></div>
+    <div class="absolute inset-0 grid-bg opacity-30"></div>
+  </div>
+  
+  <div class="relative z-10 w-[92%] max-w-[440px]">
+    <div class="glass rounded-[32px] p-8 md:p-11 shadow-[0_0_80px_rgba(0,209,255,0.15)]">
+      <div class="text-center mb-9">
+        <div class="inline-flex items-center gap-2 mb-5 px-3.5 py-1.5 rounded-full bg-white/[0.04] border border-white/10">
+          <span class="w-1.5 h-1.5 rounded-full bg-[#00D1FF] animate-pulse"></span>
+          <span class="text-[10px] tracking-[0.25em] text-white/60 font-mono">V3.0</span>
+        </div>
+        <h1 class="text-[28px] md:text-[32px] font-semibold tracking-tight">AI MULTIVERSE V3.0</h1>
+        <p class="text-[13px] text-white/55 mt-2.5 font-light">Life Simulation Engine - Decision Multiverse Tool</p>
+      </div>
+      
+      <form id="loginForm" class="space-y-5">
+        <div class="relative">
+          <input id="emailInput" type="email" placeholder="Enter your email" required 
+            class="neon-input w-full h-[52px] px-4 bg-black/50 border border-white/15 rounded-2xl focus:outline-none focus:border-[#00D1FF] transition-all text-[14px] placeholder:text-white/30" />
+          <div class="absolute right-3 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full border border-[#00D1FF]/50 flex items-center justify-center">
+            <div class="w-1.5 h-1.5 rounded-full bg-[#00D1FF]"></div>
+          </div>
+        </div>
+        
+        <button type="submit" class="group relative w-full h-[52px] rounded-2xl font-medium tracking-wide overflow-hidden transition-all hover:scale-[1.01] active:scale-[0.99]">
+          <div class="absolute inset-0 bg-gradient-to-r from-[#00D1FF] via-[#8B5CF6] to-[#FF00E5]"></div>
+          <div class="absolute inset-0 bg-gradient-to-r from-[#00D1FF] via-[#8B5CF6] to-[#FF00E5] opacity-0 group-hover:opacity-100 blur-xl transition-opacity"></div>
+          <span class="relative z-10 text-white text-[14px]">LAUNCH MULTIVERSE</span>
+        </button>
+        
+        <p class="text-center text-[11px] text-white/40 font-mono">No password needed - instant access</p>
+      </form>
+    </div>
+    
+    <p id="loginError" class="text-center text-[#FF00E5] text-xs mt-4 h-4 opacity-0 transition-opacity"></p>
+  </div>
+</div>
+
+<!-- MAIN APP -->
+<div id="app" class="hidden h-screen w-screen flex flex-col bg-[#020617] opacity-0 transition-opacity duration-700">
+  <!-- Top Bar -->
+  <header class="h-[60px] flex items-center justify-between px-3 lg:px-5 border-b border-white/[0.06] bg-black/40 backdrop-blur-2xl z-30 shrink-0">
+    <div class="flex items-center gap-3">
+      <button id="menuBtn" class="lg:hidden w-8 h-8 grid place-items-center rounded-lg hover:bg-white/5">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+      </button>
+      <div class="flex items-center gap-2.5 pl-2 pr-3.5 h-8 rounded-full bg-white/[0.04] border border-white/[0.08]">
+        <span class="w-2 h-2 rounded-full bg-[#00D1FF] animate-pulse"></span>
+        <span class="text-[11px] font-medium tracking-wider whitespace-nowrap">AI MULTIVERSE V3.0</span>
+      </div>
+    </div>
+    
+    <div class="hidden md:flex items-center gap-7 absolute left-1/2 -translate-x-1/2">
+      <div class="flex items-center gap-2">
+        <span class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span>
+        <span class="text-[10px] text-white/50 tracking-wider font-mono">RISK SCORE</span>
+        <span id="riskValue" class="text-[13px] font-mono text-white/90 min-w-[32px]">--</span>
+      </div>
+      <div class="flex items-center gap-2">
+        <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+        <span class="text-[10px] text-white/50 tracking-wider font-mono">GROWTH</span>
+        <span id="growthValue" class="text-[13px] font-mono text-emerald-400 min-w-[48px]">--</span>
+      </div>
+      <div class="flex items-center gap-2">
+        <span class="w-1.5 h-1.5 rounded-full bg-[#FF00E5]"></span>
+        <span class="text-[10px] text-white/50 tracking-wider font-mono">HAPPINESS</span>
+        <span id="happyValue" class="text-[13px] font-mono text-white/90 min-w-[32px]">--</span>
+      </div>
+    </div>
+    
+    <div class="flex items-center gap-1.5">
+      <button id="pdfBtn" class="w-8 h-8 grid place-items-center rounded-lg hover:bg-white/5 text-white/60 hover:text-white transition-colors" title="Download Report">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6z"/><path d="M14 2v6h6M12 15v-6M9 12l3 3 3-3"/></svg>
+      </button>
+      <button class="w-8 h-8 grid place-items-center rounded-lg hover:bg-white/5 text-white/60 hover:text-white transition-colors" title="Download">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
+      </button>
+      <button class="w-8 h-8 grid place-items-center rounded-lg hover:bg-white/5 text-white/60 hover:text-white transition-colors" title="Analytics">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M18 17V9M13 17V5M8 17v-3"/></svg>
+      </button>
+      <button class="w-8 h-8 grid place-items-center rounded-lg hover:bg-white/5 text-white/60 hover:text-white transition-colors" title="Save">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg>
+      </button>
+      <button id="shareBtn" class="w-8 h-8 grid place-items-center rounded-lg hover:bg-white/5 text-white/60 hover:text-white transition-colors" title="Share">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.59 13.51l6.83 3.98M15.42 6.51l-6.83 3.98"/></svg>
+      </button>
+      <div class="w-px h-5 bg-white/10 mx-1"></div>
+      <button id="profileBtn" class="w-8 h-8 rounded-full bg-gradient-to-br from-[#00D1FF] to-[#FF00E5] grid place-items-center text-[11px] font-medium hover:scale-105 transition-transform" title="Profile">
+        <span id="profileInitial">U</span>
+      </button>
+    </div>
+  </header>
+
+  <div class="flex-1 flex overflow-hidden relative">
+    <!-- Sidebar -->
+    <aside id="sidebar" class="fixed lg:static inset-y-[60px] lg:inset-auto left-0 z-40 w-[300px] lg:w-[300px] shrink-0 glass-strong lg:bg-[#040b18]/70 border-r border-white/[0.06] flex flex-col translate-x-[-100%] lg:translate-x-0 transition-transform duration-300">
+      <div class="p-5 border-b border-white/[0.06]">
+        <h2 class="text-[13px] tracking-[0.2em] text-white/70 font-mono">INPUT ION</h2>
+      </div>
+      
+      <div class="flex-1 overflow-y-auto p-5">
+        <div class="mb-6">
+          <h3 class="text-[11px] uppercase tracking-widest text-white/40 mb-3 font-mono">PRESET STORIES</h3>
+          <div class="space-y-2">
+            <button data-preset="topper" class="preset-btn w-full h-9 rounded-xl text-[12px] font-medium chip text-left px-3.5 flex items-center justify-between group">
+              <span class="flex items-center gap-2"><span class="w-1.5 h-1.5 rounded-full bg-[#00D1FF] group-hover:animate-pulse"></span>Topper Kid</span>
+              <span class="text-[10px] text-white/35 font-mono">SCI • 5H • CITY</span>
+            </button>
+            <button data-preset="artist" class="preset-btn w-full h-9 rounded-xl text-[12px] font-medium chip text-left px-3.5 flex items-center justify-between group">
+              <span class="flex items-center gap-2"><span class="w-1.5 h-1.5 rounded-full bg-[#FF00E5] group-hover:animate-pulse"></span>Artist Dream</span>
+              <span class="text-[10px] text-white/35 font-mono">ART • 2H • HOME</span>
+            </button>
+            <button data-preset="hustler" class="preset-btn w-full h-9 rounded-xl text-[12px] font-medium chip text-left px-3.5 flex items-center justify-between group">
+              <span class="flex items-center gap-2"><span class="w-1.5 h-1.5 rounded-full bg-[#8B5CF6] group-hover:animate-pulse"></span>City Hustler</span>
+              <span class="text-[10px] text-white/35 font-mono">COM • 5H • CITY</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="mb-8">
+          <h3 class="text-[11px] uppercase tracking-widest text-white/40 mb-3.5 font-mono">DECISION CHIPS</h3>
+          
+          <div class="space-y-3.5">
+            <div>
+              <p class="text-[10px] text-white/30 mb-2 font-mono">FIELD</p>
+              <div class="grid grid-cols-3 gap-2">
+                <button data-group="field" data-value="science" class="chip active h-9 rounded-xl text-[12px] font-medium">Science</button>
+                <button data-group="field" data-value="commerce" class="chip h-9 rounded-xl text-[12px] font-medium">Commerce</button>
+                <button data-group="field" data-value="arts" class="chip h-9 rounded-xl text-[12px] font-medium">Arts</button>
+              </div>
+            </div>
+            
+            <div>
+              <p class="text-[10px] text-white/30 mb-2 font-mono">COMMITMENT</p>
+              <div class="grid grid-cols-2 gap-2">
+                <button data-group="study" data-value="2" class="chip h-9 rounded-xl text-[12px] font-medium">Study 2hrs</button>
+                <button data-group="study" data-value="5" class="chip active h-9 rounded-xl text-[12px] font-medium">Study 5hrs</button>
+              </div>
+            </div>
+            
+            <div>
+              <p class="text-[10px] text-white/30 mb-2 font-mono">LOCATION</p>
+              <div class="grid grid-cols-2 gap-2">
+                <button data-group="location" data-value="city" class="chip active h-9 rounded-xl text-[12px] font-medium">Move to City</button>
+                <button data-group="location" data-value="home" class="chip h-9 rounded-xl text-[12px] font-medium">Stay Home</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      
+      <div class="p-5 border-t border-white/[0.06] bg-black/20">
+        <h3 class="text-[11px] uppercase tracking-widest text-white/40 mb-3 font-mono">SYSTEM STATUS</h3>
+        <div class="space-y-2.5 font-mono text-[11px]">
+          <div class="flex justify-between items-center">
+            <span class="text-white/45">Core:</span>
+            <span class="flex items-center gap-1.5 text-emerald-400"><span class="w-1 h-1 rounded-full bg-emerald-400 animate-pulse"></span>ONLINE</span>
+          </div>
+          <div class="flex justify-between items-center">
+            <span class="text-white/45">Simulation:</span>
+            <span id="simStatus" class="text-white/70">IDLE</span>
+          </div>
+          <div class="flex justify-between items-center">
+            <span class="text-white/45">Timeline Branches:</span>
+            <span class="text-[#00D1FF]">3</span>
+          </div>
+        </div>
+      </div>
+    </aside>
+    
+    <!-- Overlay for mobile sidebar -->
+    <div id="sidebarOverlay" class="lg:hidden fixed inset-0 bg-black/60 z-30 hidden backdrop-blur-sm"></div>
+
+    <!-- Main Content -->
+    <main class="flex-1 flex flex-col min-w-0 bg-[radial-gradient(ellipse_at_top,_rgba(0,209,255,0.06),transparent_60%)]">
+      <div class="px-4 lg:px-8 pt-5 pb-4 border-b border-white/[0.04]">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div>
+            <h1 class="text-[22px] lg:text-[26px] font-semibold tracking-tight leading-none">
+              <span class="text-[#00D1FF]">LIFE SIMULATION</span>
+              <span class="text-[#FF00E5] ml-1.5">ENGINE</span>
+            </h1>
+            <p class="text-[11px] text-white/45 font-mono mt-1.5">Decision Multiverse Tool • Quantum Timeline Predictor</p>
+          </div>
+          
+          <div class="flex items-center gap-1.5 p-1 rounded-xl bg-black/40 border border-white/5 self-start">
+            <button data-tab="A" class="tab-btn tab-active px-3.5 py-1.5 rounded-lg text-[11px] font-medium transition-all whitespace-nowrap">
+              <span class="w-1.5 h-1.5 rounded-full bg-[#FF00E5] inline-block mr-1.5"></span>Path A • Best
+            </button>
+            <button data-tab="B" class="tab-btn px-3.5 py-1.5 rounded-lg text-[11px] font-medium text-white/60 hover:text-white/90 transition-all whitespace-nowrap">
+              <span class="w-1.5 h-1.5 rounded-full bg-[#00D1FF] inline-block mr-1.5"></span>Path B • Avg
+            </button>
+            <button data-tab="C" class="tab-btn px-3.5 py-1.5 rounded-lg text-[11px] font-medium text-white/60 hover:text-white/90 transition-all whitespace-nowrap">
+              <span class="w-1.5 h-1.5 rounded-full bg-[#8B5CF6] inline-block mr-1.5"></span>Path C • Worst
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex-1 relative overflow-hidden">
+        <!-- Placeholder -->
+        <div id="placeholder" class="absolute inset-0 flex flex-col items-center justify-center text-center p-8 transition-opacity duration-500">
+          <div class="relative">
+            <div class="absolute -inset-20 bg-[radial-gradient(circle,_rgba(0,209,255,0.15),transparent_70%)] blur-3xl"></div>
+            <div class="absolute -inset-20 bg-[radial-gradient(circle,_rgba(255,0,229,0.12),transparent_70%)] blur-3xl translate-x-10"></div>
+            <h2 class="relative text-[42px] lg:text-[56px] font-light tracking-tight mb-4">
+              <span class="bg-gradient-to-r from-[#00D1FF] via-[#8B5CF6] to-[#FF00E5] bg-clip-text text-transparent">Multiverse Ready</span>
+            </h2>
+          </div>
+          <p class="text-white/50 max-w-[420px] text-[14px] leading-relaxed">Select your decision chips and click Simulate to generate 3 possible futures</p>
+          <div class="mt-8 flex items-center gap-2 text-[11px] font-mono text-white/30">
+            <span class="w-1 h-1 rounded-full bg-white/30 animate-pulse"></span>
+            AWAITING INPUT
+          </div>
+        </div>
+
+        <!-- Simulation View -->
+        <div id="simulationView" class="absolute inset-0 hidden">
+          <div id="pitchOverlay" class="absolute top-6 left-1/2 -translate-x-1/2 z-30 pointer-events-none opacity-0 transition-opacity duration-500">
+            <div class="glass-strong rounded-2xl px-5 py-2.5 border border-white/15 shadow-[0_0_30px_rgba(0,0,0,0.5)]">
+              <p id="pitchText" class="text-[12px] md:text-[13px] font-medium tracking-wide whitespace-nowrap"></p>
+            </div>
+          </div>
+          <div class="w-full h-full overflow-auto">
+            <div id="graphContainer" class="relative min-w-[1000px] lg:min-w-0 h-[560px] lg:h-full p-6 lg:p-10"></div>
+          </div>
+        </div>
+
+        <!-- Simulate Button + Pitch Toggle -->
+        <div class="absolute bottom-6 right-4 lg:right-8 z-20 flex items-center gap-3">
+          <div class="hidden sm:flex items-center gap-2.5 pl-3 pr-2.5 h-[44px] rounded-2xl bg-black/70 border border-white/10 backdrop-blur-xl">
+            <span class="text-[10px] font-mono tracking-widest text-white/50">AUTO PITCH</span>
+            <label class="relative inline-flex cursor-pointer">
+              <input id="pitchToggle" type="checkbox" class="sr-only peer">
+              <div class="w-10 h-[22px] rounded-full bg-white/10 peer-checked:bg-[#00D1FF]/20 border border-white/10 transition-all"></div>
+              <div class="absolute top-[3px] left-[3px] w-4 h-4 rounded-full bg-white/70 peer-checked:translate-x-[18px] peer-checked:bg-[#00D1FF] transition-all shadow-lg"></div>
+            </label>
+          </div>
+          <button id="simulateBtn" class="group relative h-[48px] px-7 md:px-8 rounded-2xl font-medium text-[14px] tracking-wide overflow-hidden transition-all hover:scale-[1.02] active:scale-[0.98]">
+            <div class="absolute inset-0 bg-gradient-to-r from-[#00D1FF] via-[#6B5CFF] to-[#FF00E5]"></div>
+            <div class="absolute inset-0 bg-gradient-to-r from-[#00D1FF] via-[#6B5CFF] to-[#FF00E5] opacity-0 group-hover:opacity-100 blur-2xl transition-opacity"></div>
+            <div class="absolute inset-[1px] rounded-2xl bg-black/20 backdrop-blur"></div>
+            <span class="relative z-10 flex items-center gap-2 text-white">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" class="group-hover:rotate-180 transition-transform duration-700"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><path d="M3.3 7l8.7 5 8.7-5M12 22V12"/></svg>
+              SIMULATE
+            </span>
+          </button>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<div id="toast" class="fixed bottom-8 left-1/2 -translate-x-1/2 z-[200] px-4 py-2.5 rounded-xl glass-strong border-white/15 text-[12px] font-medium shadow-2xl opacity-0 translate-y-4 transition-all duration-300 pointer-events-none max-w-[90%] text-center"></div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const loginScreen = $('#loginScreen');
+const app = $('#app');
+const loginForm = $('#loginForm');
+const emailInput = $('#emailInput');
+const loginError = $('#loginError');
+const simulateBtn = $('#simulateBtn');
+const placeholder = $('#placeholder');
+const simulationView = $('#simulationView');
+const graphContainer = $('#graphContainer');
+const simStatus = $('#simStatus');
+const sidebar = $('#sidebar');
+const sidebarOverlay = $('#sidebarOverlay');
+const menuBtn = $('#menuBtn');
+const profileBtn = $('#profileBtn');
+const profileInitial = $('#profileInitial');
+const pdfBtn = $('#pdfBtn');
+const shareBtn = $('#shareBtn');
+const pitchToggle = $('#pitchToggle');
+const pitchOverlay = $('#pitchOverlay');
+const pitchText = $('#pitchText');
+const toast = $('#toast');
+
+let currentEmail = '';
+let hasSimulated = false;
+let datasets = {A:[], B:[], C:[]};
+let currentPath = 'A';
+let pitchInterval = null;
+
+graphContainer.style.transition = 'opacity 0.35s ease';
+
+function showToast(msg){
+  toast.textContent = msg;
+  toast.style.opacity = '1';
+  toast.style.transform = 'translateX(-50%) translateY(0)';
+  toast.classList.remove('pointer-events-none');
+  setTimeout(()=>{
+    toast.style.opacity = '0';
+    toast.style.transform = 'translateX(-50%) translateY(16px)';
+  }, 2400);
+}
+
+function setChipActive(group, value){
+  document.querySelectorAll(`[data-group="${group}"]`).forEach(b=>{
+    b.classList.toggle('active', b.dataset.value === value);
+  });
+}
+
+const query = new URLSearchParams(window.location.search);
+const qEmail = query.get('email');
+const qStream = query.get('stream') || query.get('field');
+const qStudy = query.get('study');
+const qLoc = query.get('location');
+
+if(qEmail){
+  currentEmail = qEmail;
+  localStorage.setItem('multiverse_email', qEmail);
+}
+
+// Check existing login
+const savedEmail = localStorage.getItem('multiverse_email');
+if (savedEmail || currentEmail) {
+  currentEmail = currentEmail || savedEmail;
+  initApp();
+}
+
+// Login
+loginForm.addEventListener('submit', (e) => {
+  e.preventDefault();
+  const email = emailInput.value.trim();
+  const valid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+  
+  if (!valid) {
+    loginError.textContent = 'Please enter a valid email';
+    loginError.style.opacity = '1';
+    emailInput.classList.add('border-[#FF00E5]');
+    setTimeout(() => {
+      loginError.style.opacity = '0';
+      emailInput.classList.remove('border-[#FF00E5]');
+    }, 2500);
+    return;
+  }
+  
+  currentEmail = email;
+  localStorage.setItem('multiverse_email', email);
+  initApp();
+});
+
+function initApp() {
+  loginScreen.style.opacity = '0';
+  setTimeout(() => {
+    loginScreen.classList.add('hidden');
+    app.classList.remove('hidden');
+    setTimeout(() => app.style.opacity = '1', 50);
+  }, 600);
+  
+  const name = currentEmail.split('@')[0].split(/[.\-_]/)[0];
+  const firstName = name.charAt(0).toUpperCase() + name.slice(1);
+  profileInitial.textContent = firstName.charAt(0).toUpperCase();
+  profileBtn.title = firstName;
+  
+  setTimeout(applyQueryParams, 400);
+}
+
+function applyQueryParams(){
+  if(qStream || qStudy || qLoc){
+    if(qStream) setChipActive('field', qStream);
+    if(qStudy) setChipActive('study', qStudy);
+    if(qLoc) setChipActive('location', qLoc);
+    showToast('Loaded shared configuration');
+    setTimeout(()=> simulateBtn.click(), 700);
+  }
+}
+
+// Sidebar mobile
+menuBtn.addEventListener('click', () => {
+  sidebar.classList.toggle('-translate-x-full');
+  sidebarOverlay.classList.toggle('hidden');
+});
+sidebarOverlay.addEventListener('click', () => {
+  sidebar.classList.add('-translate-x-full');
+  sidebarOverlay.classList.add('hidden');
+});
+
+// Chips
+document.querySelectorAll('.chip').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const group = btn.dataset.group;
+    document.querySelectorAll(`[data-group="${group}"]`).forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    document.querySelectorAll('.preset-btn').forEach(b=>b.classList.remove('active'));
+    
+    if (hasSimulated) {
+      simulateBtn.classList.add('animate-pulse');
+      setTimeout(() => simulateBtn.classList.remove('animate-pulse'), 1500);
+    }
+  });
+});
+
+// Preset stories
+document.querySelectorAll('.preset-btn').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    const preset = btn.dataset.preset;
+    const cfg = {
+      topper: {field:'science', study:'5', location:'city'},
+      artist: {field:'arts', study:'2', location:'home'},
+      hustler: {field:'commerce', study:'5', location:'city'}
+    }[preset];
+    
+    setChipActive('field', cfg.field);
+    setChipActive('study', cfg.study);
+    setChipActive('location', cfg.location);
+    
+    document.querySelectorAll('.preset-btn').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    
+    showToast(`Preset: ${btn.textContent.trim().split('\n')[0]}`);
+    setTimeout(()=> simulateBtn.click(), 500);
+    
+    if(window.innerWidth < 1024){
+      sidebar.classList.add('-translate-x-full');
+      sidebarOverlay.classList.add('hidden');
+    }
+  });
+});
+
+// Tabs
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tab-btn').forEach(b => {
+      b.classList.remove('tab-active');
+      b.classList.add('text-white/60');
+    });
+    btn.classList.add('tab-active');
+    btn.classList.remove('text-white/60');
+    
+    if (hasSimulated) {
+      renderPath(btn.dataset.tab);
+      if(pitchToggle.checked) stopPitch();
+    }
+  });
+});
+
+// Profile
+profileBtn.addEventListener('click', () => {
+  if (confirm(`Logged in as ${currentEmail}\n\nLogout?`)) {
+    localStorage.removeItem('multiverse_email');
+    location.reload();
+  }
+});
+
+// Pitch mode
+function startPitch(){
+  if(!hasSimulated) return;
+  stopPitch();
+  pitchOverlay.style.opacity = '1';
+  const paths = ['A','B','C'];
+  let idx = paths.indexOf(currentPath);
+  if(idx<0) idx=0;
+  const update = ()=>{
+    const key = paths[idx];
+    document.querySelector(`[data-tab="${key}"]`).click();
+    const d = datasets[key][4];
+    const growth = $('#growthValue').textContent;
+    const texts = {
+      A: `Best Case • Peak ${d.value.toFixed(0)}% • ${growth} growth • ${d.happy}% happy`,
+      B: `Average • Peak ${d.value.toFixed(0)}% • Career ${d.career}% • ${d.money} LPA`,
+      C: `Worst Case • Peak ${d.value.toFixed(0)}% • ${d.happy}% happy • Risk managed`
+    };
+    pitchText.textContent = texts[key];
+    pitchText.style.color = key==='A'?'#FF00E5': key==='B'?'#00D1FF':'#8B5CF6';
+    idx = (idx+1)%3;
+  };
+  update();
+  pitchInterval = setInterval(update, 3000);
+}
+
+function stopPitch(){
+  if(pitchInterval){ clearInterval(pitchInterval); pitchInterval=null; }
+  pitchOverlay.style.opacity = '0';
+}
+
+pitchToggle.addEventListener('change', e=>{
+  if(e.target.checked){
+    if(hasSimulated){
+      startPitch();
+      showToast('Auto Pitch ON');
+    }else{
+      showToast('Run simulation first');
+      e.target.checked = false;
+    }
+  }else{
+    stopPitch();
+    showToast('Auto Pitch OFF');
+  }
+});
+
+// SIMULATE
+simulateBtn.addEventListener('click', async () => {
+  if (simulateBtn.disabled) return;
+  simulateBtn.disabled = true;
+  
+  stopPitch();
+  
+  simStatus.textContent = 'RUNNING';
+  simStatus.className = 'text-[#00D1FF]';
+  
+  placeholder.style.opacity = '0';
+  setTimeout(() => {
+    placeholder.classList.add('hidden');
+    simulationView.classList.remove('hidden');
+  }, 300);
+  
+  calculateDatasets();
+  
+  const activeTab = document.querySelector('.tab-btn.tab-active').dataset.tab;
+  await new Promise(r => setTimeout(r, 400));
+  renderPath(activeTab);
+  
+  await new Promise(r => setTimeout(r, 1000));
+  simStatus.textContent = 'COMPLETE';
+  simStatus.className = 'text-emerald-400';
+  hasSimulated = true;
+  simulateBtn.disabled = false;
+  
+  if(pitchToggle.checked) startPitch();
+  
+  simulateBtn.innerHTML = `
+    <div class="absolute inset-0 bg-gradient-to-r from-emerald-500 to-[#00D1FF]"></div>
+    <div class="absolute inset-[1px] rounded-2xl bg-black/20 backdrop-blur"></div>
+    <span class="relative z-10 flex items-center gap-2 text-white">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M20 6L9 17l-5-5"/></svg>
+      RE-SIMULATE
+    </span>
+  `;
+  setTimeout(() => {
+    simulateBtn.innerHTML = `
+      <div class="absolute inset-0 bg-gradient-to-r from-[#00D1FF] via-[#6B5CFF] to-[#FF00E5]"></div>
+      <div class="absolute inset-0 bg-gradient-to-r from-[#00D1FF] via-[#6B5CFF] to-[#FF00E5] opacity-0 group-hover:opacity-100 blur-2xl transition-opacity"></div>
+      <div class="absolute inset-[1px] rounded-2xl bg-black/20 backdrop-blur"></div>
+      <span class="relative z-10 flex items-center gap-2 text-white">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" class="group-hover:rotate-180 transition-transform duration-700"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><path d="M3.3 7l8.7 5 8.7-5M12 22V12"/></svg>
+        SIMULATE
+      </span>
+    `;
+  }, 2000);
+});
+
+function animateValue(id, value) {
+  const el = $('#' + id);
+  el.style.opacity = '0';
+  el.style.transform = 'translateY(4px)';
+  setTimeout(() => {
+    el.textContent = value;
+    el.style.opacity = '1';
+    el.style.transform = 'translateY(0)';
+  }, 150);
+}
+
+function calculateDatasets() {
+  const field = document.querySelector('[data-group="field"].active').dataset.value;
+  const studyVal = document.querySelector('[data-group="study"].active').dataset.value;
+  const locationVal = document.querySelector('[data-group="location"].active').dataset.value;
+
+  const baseMap = {science:3.5, commerce:3.0, arts:2.2};
+  const studyMap = {'2':1.0,'5':1.65};
+  const locMap = {city:1.35, home:0.92};
+
+  const base = baseMap[field];
+  const study = studyMap[studyVal];
+  const loc = locMap[locationVal];
+  const potential = base * study * loc;
+
+  const year5A = 30 + potential * 7;
+  const year5B = 20 + potential * 5.1;
+  const year5C = 10 + potential * 3.9;
+
+  datasets.A = [];
+  datasets.B = [];
+  datasets.C = [];
+
+  for(let y=1; y<=5; y++){
+    const randA = 0.98 + Math.random()*0.04;
+    const randB = 0.978 + Math.random()*0.044;
+    const randC = 0.975 + Math.random()*0.05;
+
+    const multA = (1 + 0.24*y) / 2.2;
+    const multB = (1 + 0.15*y) / 1.75;
+    const multC = (1 + 0.07*y) / 1.35;
+
+    const vA = Math.min(98, year5A * multA * randA);
+    const vB = Math.min(94, year5B * multB * randB);
+    const vC = Math.min(88, year5C * multC * randC);
+
+    datasets.A.push({
+      year: y,
+      value: vA,
+      career: Math.min(99, Math.round(42 + vA*0.57)),
+      money: (vA*0.182 + potential*1.18).toFixed(1),
+      happy: Math.min(98, Math.round(66 + potential*1.75 + y*2.4))
+    });
+    datasets.B.push({
+      year: y,
+      value: vB,
+      career: Math.min(96, Math.round(37 + vB*0.54)),
+      money: (vB*0.152 + potential*0.92).toFixed(1),
+      happy: Math.min(92, Math.round(59 + potential*1.32 + y*1.85))
+    });
+    datasets.C.push({
+      year: y,
+      value: vC,
+      career: Math.min(90, Math.round(32 + vC*0.49)),
+      money: (vC*0.121 + potential*0.66).toFixed(1),
+      happy: Math.min(84, Math.round(50 + potential*0.92 + y*1.25))
+    });
+  }
+
+  let risk = 32;
+  if(field==='science') risk -=5;
+  else if(field==='arts') risk +=4;
+  else risk +=1;
+  if(studyVal==='5') risk -=7;
+  else risk +=3;
+  if(locationVal==='city') risk +=9;
+  else risk -=3;
+  risk = Math.max(11, Math.min(71, risk + Math.floor(Math.random()*4)));
+
+  const growth = Math.round(potential*11.8 + (studyVal==='5'?11:0) + (locationVal==='city'?5:-2));
+  const happyTop = datasets.A[4].happy;
+
+  setTimeout(()=>animateValue('riskValue', risk+'%'), 200);
+  setTimeout(()=>animateValue('growthValue', '+'+growth+'%'), 350);
+  setTimeout(()=>animateValue('happyValue', happyTop+'%'), 500);
+}
+
+function renderPath(key){
+  currentPath = key;
+  const data = datasets[key];
+  if(!data || !data.length) return;
+  
+  if(window._graphRaf) cancelAnimationFrame(window._graphRaf);
+  window._hoverActive = false;
+  
+  const colors = {A:'#FF00E5', B:'#00D1FF', C:'#8B5CF6'};
+  const color = colors[key];
+  
+  const xs = [90, 285, 500, 735, 980];
+  const maxVal = Math.max(...data.map(d=>d.value))*1.12;
+  const points = data.map((d,i)=>({
+    x: xs[i],
+    y: 470 - (d.value/maxVal)*380,
+    ...d
+  }));
+
+  const offsetY = key==='A'? -70 : key==='B'? -10 : 54;
+
+  const arrow = {
+    A:`<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" class="text-emerald-400"><path d="M12 19V5M5 12l7-7 7 7"/></svg>`,
+    B:`<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" class="text-[#00D1FF]"><path d="M5 12h14M12 5l7 7-7 7"/></svg>`,
+    C:`<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" class="text-red-400"><path d="M12 5v14M5 12l7 7 7-7"/></svg>`
+  }[key];
+
+  graphContainer.style.opacity = '0';
+  
+  setTimeout(()=>{
+    graphContainer.innerHTML = `
+      <div class="relative w-full h-full select-none">
+        <!-- Premium Background -->
+        <div class="absolute inset-0">
+          <div class="absolute inset-0 bg-[#020617]"></div>
+          <div class="holo-grid"></div>
+          <div class="circuit-faint"></div>
+          <div class="absolute inset-0 opacity-[0.018]" style="background-image:linear-gradient(white 1px,transparent 1px),linear-gradient(90deg,white 1px,transparent 1px);background-size:80px 80px"></div>
+          <div class="absolute inset-0" style="background:radial-gradient(ellipse at center, transparent 30%, rgba(2,6,23,0.6) 70%, rgba(2,6,23,0.96) 100%)"></div>
+          <div class="absolute inset-0" style="background:radial-gradient(ellipse at top, rgba(0,209,255,0.09), transparent 60%), radial-gradient(ellipse at bottom right, rgba(255,0,229,0.07), transparent 50%)"></div>
+        </div>
+        
+        <canvas id="mainCanvas" class="absolute inset-0 w-full h-full"></canvas>
+        <svg id="leaderSvg" class="absolute inset-0 w-full h-full pointer-events-none" viewBox="0 0 1100 520" preserveAspectRatio="xMidYMid meet"></svg>
+        
+        <div id="nodesLayer" class="absolute inset-0">
+          ${points.map((p,i)=>`
+            <div class="node-card node-pop path-${key.toLowerCase()} absolute z-20 rounded-2xl p-3.5 w-[174px] pointer-events-auto" 
+                 data-idx="${i}"
+                 style="left:${(p.x/1100*100)}%; top:${(p.y/520*100)}%; --ty:${offsetY}px; animation-delay:${i*110}ms; border:1px solid ${color}55; background:rgba(5,11,24,0.88); backdrop-filter:blur(18px); -webkit-backdrop-filter:blur(18px); box-shadow:0 10px 40px rgba(0,0,0,0.7), 0 0 24px ${color}30, inset 0 1px 0 rgba(255,255,255,0.07);">
+              <div class="flex items-center justify-between mb-2.5">
+                <div class="flex items-center gap-1.5">
+                  <span class="w-1.5 h-1.5 rounded-full" style="background:${color}; box-shadow:0 0 10px ${color}; ${p.year===5?'animation:pulse-dot 1.6s infinite':''}"></span>
+                  <span class="text-[10px] font-mono tracking-widest text-white/70">YEAR ${p.year}</span>
+                </div>
+                ${arrow}
+              </div>
+              <div class="grid grid-cols-3 gap-2.5">
+                <div>
+                  <div class="flex items-center gap-1 text-[9px] text-white/40 font-mono mb-1"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M7 17l9.2-9.2M17 17V7H7"/></svg>CAREER</div>
+                  <div class="text-[18px] font-medium text-white leading-none tracking-tight">${p.career}<span class="text-[10px] text-white/50">%</span></div>
+                </div>
+                <div>
+                  <div class="flex items-center gap-1 text-[9px] text-white/40 font-mono mb-1"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 1v22M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>MONEY</div>
+                  <div class="text-[18px] font-medium leading-none tracking-tight" style="color:${color}">${p.money}</div>
+                </div>
+                <div>
+                  <div class="flex items-center gap-1 text-[9px] text-white/40 font-mono mb-1"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>HAPPY</div>
+                  <div class="text-[18px] font-medium leading-none tracking-tight ${key==='A'?'text-emerald-400':key==='B'?'text-white':'text-amber-300'}">${p.happy}</div>
+                </div>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+        
+        <div id="holoTip" class="hidden absolute z-[60] pointer-events-none glass-strong rounded-[20px] p-4 w-[248px]" style="border:1px solid ${color}66; box-shadow:0 0 40px ${color}40, inset 0 1px 0 rgba(255,255,255,0.08); background:rgba(3,7,18,0.92); backdrop-filter:blur(24px);"></div>
+        
+        <div class="absolute bottom-4 left-[8%] right-[6%] flex justify-between pointer-events-none">
+          ${['YEAR 1','YEAR 2','YEAR 3','YEAR 4','YEAR 5'].map((y,i)=>`<span class="text-[10px] font-mono tracking-widest ${i===4?'text-white/70':'text-white/30'}">${y}</span>`).join('')}
+        </div>
+        
+        <div class="absolute top-5 left-6 right-6 flex justify-between items-start pointer-events-none">
+          <div class="flex items-center gap-2.5 px-3.5 py-1.5 rounded-full" style="background:rgba(0,0,0,0.55); border:1px solid ${color}33; backdrop-filter:blur(12px); box-shadow:0 0 20px ${color}22 inset, 0 0 30px rgba(0,0,0,0.5);">
+            <div class="w-2 h-2 rounded-full animate-pulse" style="background:${color}; box-shadow:0 0 12px ${color}"></div>
+            <span class="text-[11px] font-medium tracking-[0.14em]" style="color:${color}">
+              ${key==='A'?'PATH A • BEST CASE':key==='B'?'PATH B • AVERAGE':'PATH C • WORST CASE'}
+            </span>
+          </div>
+          <div class="text-right px-3.5 py-2 rounded-xl" style="background:rgba(0,0,0,0.5); border:1px solid rgba(255,255,255,0.08); backdrop-filter:blur(12px); box-shadow:0 8px 30px rgba(0,0,0,0.5);">
+            <div class="text-[9px] text-white/40 font-mono tracking-wide">PEAK PROJECTION</div>
+            <div class="text-[24px] font-medium leading-none mt-1" style="color:${color}; text-shadow:0 0 22px ${color}99">${data[4].value.toFixed(0)}<span class="text-[13px] opacity-70">%</span></div>
+          </div>
+        </div>
+      </div>
+    `;
+    
+    graphContainer.style.opacity = '1';
+    
+    // Leader lines
+    const leaderSvg = document.getElementById('leaderSvg');
+    points.forEach(p=>{
+      const by = p.y + offsetY;
+      const path = document.createElementNS('http://www.w3.org/2000/svg','path');
+      const mid = p.y + (by - p.y) * 0.5;
+      const endY = by + (offsetY<0 ? 14 : -14);
+      const d = `M${p.x},${p.y} C${p.x},${mid} ${p.x},${mid} ${p.x},${endY}`;
+      path.setAttribute('d', d);
+      path.setAttribute('fill','none');
+      path.setAttribute('stroke', color);
+      path.setAttribute('stroke-width','1.1');
+      path.setAttribute('stroke-opacity','0.38');
+      path.setAttribute('stroke-dasharray','3 4');
+      path.style.filter = `drop-shadow(0 0 6px ${color})`;
+      leaderSvg.appendChild(path);
+    });
+    
+    // Canvas setup
+    const canvas = document.getElementById('mainCanvas');
+    const ctx = canvas.getContext('2d');
+    const dpr = Math.min(window.devicePixelRatio||1, 2);
+    function resize(){
+      const rect = canvas.getBoundingClientRect();
+      canvas.width = rect.width * dpr;
+      canvas.height = rect.height * dpr;
+    }
+    resize();
+    
+    const scaleX = canvas.width / 1100;
+    const scaleY = canvas.height / 520;
+    
+    function getPoint(t){
+      const seg = Math.min(3, Math.floor(t*4));
+      const lt = (t*4 - seg);
+      const p0 = points[seg];
+      const p1 = points[seg+1];
+      const cx = (p0.x + p1.x)/2;
+      const x = (1-lt)**3 * p0.x + 3*(1-lt)**2*lt*cx + 3*(1-lt)*lt**2*cx + lt**3 * p1.x;
+      const y = (1-lt)**3 * p0.y + 3*(1-lt)**2*lt*p0.y + 3*(1-lt)*lt**2*p1.y + lt**3 * p1.y;
+      return {x,y};
+    }
+    
+    const particles = Array.from({length: key==='A'?9:key==='B'?7:5}, (_,i)=>({
+      t: i/(key==='A'?9:key==='B'?7:5),
+      speed: (key==='A'?0.007: key==='B'?0.0045:0.0029) * (0.85 + Math.random()*0.3),
+      size: key==='A'?2.8: key==='B'?2.3:2
+    }));
+    
+    let time = 0;
+    function draw(){
+      time++;
+      ctx.clearRect(0,0,canvas.width,canvas.height);
+      ctx.save();
+      ctx.scale(scaleX, scaleY);
+      
+      const pulse = key==='A' ? 0.72 + Math.sin(time*0.028)*0.28 : 1;
+      const flicker = key==='C' ? 0.78 + Math.random()*0.22 : 1;
+      const hover = window._hoverActive ? 1.55 : 1;
+      
+      // outer glow layers - 30px for A
+      const layers = key==='A' ? [{w:34,a:0.055},{w:24,a:0.095},{w:15,a:0.16}] : 
+                     key==='B' ? [{w:28,a:0.06},{w:18,a:0.115},{w:11,a:0.19}] :
+                                 [{w:26,a:0.05},{w:17,a:0.105},{w:10,a:0.16}];
+      
+      layers.forEach(l=>{
+        ctx.beginPath();
+        ctx.moveTo(points[0].x, points[0].y);
+        for(let i=1;i<points.length;i++){
+          const p0=points[i-1], p1=points[i];
+          const cx=(p0.x+p1.x)/2;
+          ctx.bezierCurveTo(cx,p0.y,cx,p1.y,p1.x,p1.y);
+        }
+        ctx.lineWidth = l.w;
+        ctx.strokeStyle = color;
+        ctx.globalAlpha = l.a * pulse * flicker * hover;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.shadowColor = color;
+        ctx.shadowBlur = l.w * 1.35;
+        ctx.stroke();
+      });
+      
+      // main tube
+      ctx.beginPath();
+      ctx.moveTo(points[0].x, points[0].y);
+      for(let i=1;i<points.length;i++){
+        const p0=points[i-1], p1=points[i];
+        ctx.bezierCurveTo((p0.x+p1.x)/2,p0.y,(p0.x+p1.x)/2,p1.y,p1.x,p1.y);
+      }
+      ctx.lineWidth = key==='A'?8.2:key==='B'?6.5:6;
+      ctx.strokeStyle = color;
+      ctx.globalAlpha = 0.97 * flicker * hover;
+      ctx.shadowBlur = 32 * pulse * hover;
+      ctx.shadowColor = color;
+      ctx.stroke();
+      
+      // inner white core
+      if(key==='A' || key==='B'){
+        ctx.beginPath();
+        ctx.moveTo(points[0].x, points[0].y);
+        for(let i=1;i<points.length;i++){
+          const p0=points[i-1], p1=points[i];
+          ctx.bezierCurveTo((p0.x+p1.x)/2,p0.y,(p0.x+p1.x)/2,p1.y,p1.x,p1.y);
+        }
+        ctx.lineWidth = key==='A'?2.6:1.9;
+        ctx.strokeStyle = '#ffffff';
+        ctx.globalAlpha = key==='A'?0.92*pulse:0.72;
+        ctx.shadowBlur = 16;
+        ctx.shadowColor = '#ffffff';
+        ctx.stroke();
+      }
+      
+      // electric sparks for B
+      if(key==='B' && Math.random()<0.55){
+        for(let s=0;s<2;s++){
+          const pt = getPoint(Math.random());
+          ctx.save();
+          ctx.translate(pt.x, pt.y);
+          ctx.rotate(Math.random()*Math.PI*2);
+          ctx.beginPath();
+          ctx.moveTo(0,0);
+          ctx.lineTo(7, -3.5); ctx.lineTo(13, 2.5); ctx.lineTo(19, -1);
+          ctx.strokeStyle = '#c4faff';
+          ctx.lineWidth = 1.1;
+          ctx.globalAlpha = 0.92;
+          ctx.shadowBlur = 14;
+          ctx.shadowColor = '#00D1FF';
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+      
+      // points
+      points.forEach(p=>{
+        ctx.shadowBlur = 24 * hover;
+        ctx.shadowColor = color;
+        ctx.globalAlpha = 1;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 8, 0, Math.PI*2);
+        ctx.fillStyle = '#020617';
+        ctx.fill();
+        ctx.lineWidth = 2.8;
+        ctx.strokeStyle = color;
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 3.2, 0, Math.PI*2);
+        ctx.fillStyle = color;
+        ctx.shadowBlur = 12;
+        ctx.fill();
+      });
+      
+      // flowing particles
+      ctx.shadowColor = color;
+      particles.forEach(p=>{
+        p.t += p.speed;
+        if(p.t>1) p.t-=1;
+        const pos = getPoint(p.t);
+        ctx.globalAlpha = 0.97;
+        ctx.shadowBlur = 18;
+        ctx.beginPath();
+        ctx.arc(pos.x, pos.y, p.size, 0, Math.PI*2);
+        ctx.fillStyle = color;
+        ctx.fill();
+        ctx.globalAlpha = 0.2;
+        ctx.beginPath();
+        ctx.arc(pos.x, pos.y, p.size*3.4, 0, Math.PI*2);
+        ctx.fill();
+        // trail
+        const prev = getPoint(Math.max(0, p.t - 0.025));
+        ctx.globalAlpha = 0.12;
+        ctx.beginPath();
+        ctx.moveTo(prev.x, prev.y);
+        ctx.lineTo(pos.x, pos.y);
+        ctx.lineWidth = p.size*2;
+        ctx.strokeStyle = color;
+        ctx.stroke();
+      });
+      
+      ctx.restore();
+      window._graphRaf = requestAnimationFrame(draw);
+    }
+    draw();
+    
+    // Holographic tooltip
+    const tip = document.getElementById('holoTip');
+    const cards = document.querySelectorAll('#nodesLayer .node-card');
+    const risk = document.getElementById('riskValue').textContent;
+    cards.forEach((card,i)=>{
+      const p = points[i];
+      card.addEventListener('mouseenter', ()=>{
+        window._hoverActive = true;
+        tip.innerHTML = `
+          <div class="flex items-center justify-between mb-3">
+            <span class="text-[11px] font-mono tracking-[0.18em]" style="color:${color}">YEAR ${p.year} • HOLOGRAM</span>
+            <span class="w-1.5 h-1.5 rounded-full animate-pulse" style="background:${color}; box-shadow:0 0 8px ${color}"></span>
+          </div>
+          <div class="grid grid-cols-2 gap-3.5">
+            <div><div class="text-[9px] text-white/40 font-mono mb-1">CAREER</div><div class="text-[28px] font-medium leading-none tracking-tight" style="color:${color}; text-shadow:0 0 18px ${color}aa">${p.career}<span class="text-[14px] ml-0.5">%</span></div></div>
+            <div><div class="text-[9px] text-white/40 font-mono mb-1">MONEY</div><div class="text-[28px] font-medium leading-none tracking-tight" style="color:${color}; text-shadow:0 0 18px ${color}aa">${p.money}<span class="text-[11px] ml-1 opacity-70">LPA</span></div></div>
+            <div><div class="text-[9px] text-white/40 font-mono mb-1">HAPPINESS</div><div class="text-[26px] font-medium leading-none text-white">${(p.happy/10).toFixed(1)}<span class="text-[13px] text-white/50">/10</span></div></div>
+            <div><div class="text-[9px] text-white/40 font-mono mb-1">RISK INDEX</div><div class="text-[26px] font-medium leading-none text-amber-300" style="text-shadow:0 0 14px rgba(252,211,77,0.55)">${risk}</div></div>
+          </div>
+          <div class="mt-3.5 pt-3 border-t border-white/8 flex items-center justify-between">
+            <span class="text-[9px] font-mono text-white/30 tracking-wider">QUANTUM V3.0</span>
+            <span class="text-[9px] font-mono tracking-widest" style="color:${color}">LIVE SCAN</span>
+          </div>
+        `;
+        tip.style.borderColor = `${color}99`;
+        tip.classList.remove('hidden');
+      });
+      card.addEventListener('mousemove', e=>{
+        const rect = graphContainer.getBoundingClientRect();
+        let x = e.clientX - rect.left + 20;
+        let y = e.clientY - rect.top - 15;
+        if(x + 264 > rect.width) x = e.clientX - rect.left - 268;
+        if(y < 8) y = 8;
+        if(y + 190 > rect.height) y = rect.height - 198;
+        tip.style.left = x + 'px';
+        tip.style.top = y + 'px';
+      });
+      card.addEventListener('mouseleave', ()=>{
+        window._hoverActive = false;
+        tip.classList.add('hidden');
+      });
+    });
+    
+  }, 180);
+}
+
+// PDF Export
+pdfBtn.addEventListener('click', async ()=>{
+  if(!hasSimulated){
+    showToast('Simulate first to generate report');
+    return;
+  }
+  pdfBtn.disabled = true;
+  showToast('Generating PDF report...');
+  
+  try{
+    const { jsPDF } = window.jspdf;
+    const pdf = new jsPDF({ orientation:'p', unit:'mm', format:'a4' });
+    const W = pdf.internal.pageSize.getWidth();
+    
+    pdf.setFillColor(2,6,23);
+    pdf.rect(0,0,W,297,'F');
+    pdf.setTextColor(0,209,255);
+    pdf.setFont('helvetica','bold');
+    pdf.setFontSize(22);
+    pdf.text('AI MULTIVERSE V3.0', 15, 30);
+    pdf.setTextColor(255,0,229);
+    pdf.text('Life Simulation Report', 15, 42);
+    
+    pdf.setDrawColor(0,209,255);
+    pdf.line(15,48,75,48);
+    
+    pdf.setTextColor(200,200,220);
+    pdf.setFontSize(11);
+    pdf.setFont('helvetica','normal');
+    pdf.text(`User: ${currentEmail}`, 15, 60);
+    pdf.text(`Generated: ${new Date().toLocaleString()}`, 15, 68);
+    
+    const field = document.querySelector('[data-group="field"].active').textContent;
+    const study = document.querySelector('[data-group="study"].active').textContent;
+    const locationName = document.querySelector('[data-group="location"].active').textContent;
+    
+    pdf.setTextColor(255,255,255);
+    pdf.setFontSize(13);
+    pdf.text('Configuration',15,85);
+    pdf.setFontSize(10);
+    pdf.setTextColor(180,190,210);
+    pdf.text(`• Field: ${field}`,18,93);
+    pdf.text(`• Commitment: ${study}`,18,100);
+    pdf.text(`• Location: ${locationName}`,18,107);
+    
+    pdf.setFontSize(13);
+    pdf.setTextColor(255,255,255);
+    pdf.text('Key Metrics',15,124);
+    pdf.setFontSize(20);
+    pdf.setTextColor(255,180,80);
+    pdf.text($('#riskValue').textContent,18,136);
+    pdf.setFontSize(9);
+    pdf.setTextColor(150,150,170);
+    pdf.text('RISK',18,142);
+    
+    pdf.setFontSize(20);
+    pdf.setTextColor(0,230,150);
+    pdf.text($('#growthValue').textContent,55,136);
+    pdf.setFontSize(9);
+    pdf.text('GROWTH',55,142);
+    
+    pdf.setFontSize(20);
+    pdf.setTextColor(255,0,229);
+    pdf.text($('#happyValue').textContent,95,136);
+    pdf.setFontSize(9);
+    pdf.text('HAPPINESS',95,142);
+    
+    const paths = [
+      {k:'A', name:'PATH A • BEST CASE', col:[255,0,229]},
+      {k:'B', name:'PATH B • AVERAGE', col:[0,209,255]},
+      {k:'C', name:'PATH C • WORST CASE', col:[139,92,246]}
+    ];
+    
+    const orig = currentPath;
+    stopPitch();
+    
+    for(let i=0;i<paths.length;i++){
+      const p = paths[i];
+      document.querySelector(`[data-tab="${p.k}"]`).click();
+      await new Promise(r=>setTimeout(r,750));
+      
+      const canvas = await html2canvas(graphContainer, {backgroundColor:'#020617', scale:2, useCORS:true, logging:false});
+      const img = canvas.toDataURL('image/png');
+      
+      pdf.addPage();
+      pdf.setFillColor(2,6,23);
+      pdf.rect(0,0,W,297,'F');
+      
+      pdf.setFontSize(16);
+      pdf.setTextColor(p.col[0],p.col[1],p.col[2]);
+      pdf.setFont('helvetica','bold');
+      pdf.text(p.name,15,20);
+      
+      const imgW = W - 30;
+      const imgH = canvas.height * imgW / canvas.width;
+      pdf.addImage(img, 'PNG', 15, 26, imgW, Math.min(imgH, 105), undefined, 'FAST');
+      
+      const d = datasets[p.k];
+      pdf.setTextColor(220,220,240);
+      pdf.setFontSize(11);
+      pdf.text('5-Year Projection:',15, 142);
+      pdf.setFontSize(10);
+      pdf.setTextColor(180,190,210);
+      let y = 150;
+      d.forEach(pt=>{
+        pdf.text(`Year ${pt.year}: Career ${pt.career}%  •  Money ${pt.money} LPA  •  Happy ${pt.happy}%`,18,y);
+        y+=7;
+      });
+    }
+    
+    document.querySelector(`[data-tab="${orig}"]`).click();
+    if(pitchToggle.checked) startPitch();
+    
+    const safeEmail = currentEmail.replace(/[^a-z0-9]/gi,'_');
+    pdf.save(`Multiverse_Report_${safeEmail}.pdf`);
+    showToast('Report downloaded!');
+  }catch(err){
+    console.error(err);
+    showToast('PDF generation failed');
+  }
+  pdfBtn.disabled = false;
+});
+
+// Share link
+shareBtn.addEventListener('click', async ()=>{
+  const field = document.querySelector('[data-group="field"].active').dataset.value;
+  const study = document.querySelector('[data-group="study"].active').dataset.value;
+  const loc = document.querySelector('[data-group="location"].active').dataset.value;
+  const params = new URLSearchParams({
+    stream: field,
+    study: study,
+    location: loc,
+    email: currentEmail || ''
+  });
+  const url = `${window.location.origin}${window.location.pathname}?${params.toString()}`;
+  try{
+    await navigator.clipboard.writeText(url);
+    showToast('Link copied! Open on any device');
+  }catch{
+    prompt('Copy this link:', url);
+  }
+});
+
+// Handle resize for mobile
+window.addEventListener('resize', () => {
+  if (window.innerWidth >= 1024) {
+    sidebar.classList.remove('-translate-x-full');
+    sidebarOverlay.classList.add('hidden');
+  }
+});
+</script>
+<script>(function(){document.addEventListener("click",function(e){var a=e.target.closest("[data-product-id]");if(!a)return;e.preventDefault();var pid=a.getAttribute("data-product-id");if(pid)parent.postMessage({type:"ecto-artifact-link-click",productId:pid},"*")})();</script>
+<script>(function(){document.addEventListener("click",function(e){var a=e.target.closest("[data-product-id]");if(!a)return;e.preventDefault();var pid=a.getAttribute("data-product-id");if(pid)parent.postMessage({type:"ecto-artifact-link-click",productId:pid},"*")})})();</script>
+</body>
+</html>
